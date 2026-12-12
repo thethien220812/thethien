@@ -2,4 +2,4 @@ numpy
 pandas
 plotly
 streamlit
-scikit_learn
+scikit-learn
