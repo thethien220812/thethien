@@ -1,23 +1,31 @@
-import pandas as pd
-import streamlit as st
 
+import pandas as pd
+import numpy as np
+import streamlit as st
+import matplotlib.pyplot as plt
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import r2_score
+
+# Cấu hình trang
 st.set_page_config(
     page_title="Chỉ số VĐV Cầu lông Đơn nam",
     page_icon="🏸",
     layout="wide"
 )
 
+# Tiêu đề & Giới thiệu
 st.title("🏸 Chỉ số Vận động viên Cầu lông Đơn nam")
 st.markdown("Tổng hợp dữ liệu **định lượng** (tốc độ, thể lực, nhịp tim) và **định tính** (tâm lý thi đấu) tại các giải đấu đỉnh cao.")
 st.divider()
 
 # --- PHẦN 1: TỔNG QUAN CHỈ SỐ ---
 st.header("1. Chỉ số nổi bật (BWF World Tour)")
+
 m1, m2, m3, m4 = st.columns(4)
-m1.metric(label="Tốc độ Smash trung bình", value="325 km/h", delta="Nhanh nhất các môn vợt")
-m2.metric(label="Tốc độ Smash đỉnh", value="400+ km/h", delta="Kỷ lục giải đấu")
-m3.metric(label="Quãng đường di chuyển", value="6.0 km", delta="Trung bình trận 3 set")
-m4.metric(label="Nhịp tim thi đấu", value="170–190 bpm", delta="Cường độ cực đại")
+m1.metric("Tốc độ Smash trung bình", "325 km/h", "Nhanh nhất các môn vợt")
+m2.metric("Tốc độ Smash đỉnh", "400+ km/h", "Kỷ lục giải đấu")
+m3.metric("Quãng đường di chuyển", "6.0 km", "Trung bình trận 3 set")
+m4.metric("Nhịp tim thi đấu", "170–190 bpm", "Cường độ cực đại")
 
 st.divider()
 
@@ -57,7 +65,7 @@ with col2:
 
 st.divider()
 
-# --- PHẦN 2B: KỶ LỤC TỐC ĐỘ THỰC TẾ ---
+# --- PHẦN 2B: KỶ LỤC TỐC ĐỘ ---
 st.header("2b. Dữ liệu thực tế: Kỷ lục tốc độ đập cầu (km/h)")
 
 df_ky_luc = pd.DataFrame({
@@ -77,6 +85,7 @@ df_ky_luc = pd.DataFrame({
 })
 
 c_chart, c_table = st.columns([3, 2])
+
 with c_chart:
     st.subheader("Biểu đồ so sánh kỷ lục tốc độ thực tế (km/h)")
     st.bar_chart(df_ky_luc.set_index("Mốc ghi nhận")["Tốc độ (km/h)"])
@@ -99,6 +108,7 @@ df_dien_bien = pd.DataFrame({
         "Đầu Set 3",
         "Match Point Set 3"
     ],
+    "Phút thi đấu": [10, 25, 40, 52, 62, 75],
     "Nhịp tim (bpm)": [152, 174, 168, 182, 177, 190],
     "Quãng đường tích lũy (km)": [0.8, 2.0, 3.1, 4.1, 4.9, 6.0],
     "Cường độ rally (điểm/10)": [6.5, 8.2, 7.4, 9.0, 8.6, 9.6]
@@ -127,8 +137,115 @@ st.caption("📋 Bảng dữ liệu diễn biến từng giai đoạn")
 st.dataframe(df_dien_bien, width="stretch", hide_index=True)
 
 st.divider()
+st.success("ĐÃ CHẠY ĐẾN PHẦN 2D")   
 
-# --- PHẦN 3: PHÂN TÍCH ĐỊNH TÍNH ---
+# --- PHẦN 2D: MÔ HÌNH HỒI QUY TUYẾN TÍNH ---
+st.header("2d. Mô hình hồi quy tuyến tính dự đoán quãng đường")
+
+# Chuẩn bị dữ liệu
+X = df_dien_bien[["Phút thi đấu"]].values
+y = df_dien_bien["Quãng đường tích lũy (km)"].values
+
+# Xây dựng mô hình
+model = LinearRegression()
+model.fit(X, y)
+
+# Dự đoán trên dữ liệu hiện tại
+y_pred = model.predict(X)
+
+# Đánh giá mô hình
+r2 = r2_score(y, y_pred)
+
+# Lấy hệ số
+he_so_goc = float(model.coef_[0])
+he_so_chan = float(model.intercept_)
+
+# Hiển thị các chỉ số
+m1, m2, m3 = st.columns(3)
+
+m1.metric("Hệ số góc", f"{he_so_goc:.4f}")
+m2.metric("Hệ số chặn", f"{he_so_chan:.3f}")
+m3.metric("Độ phù hợp R²", f"{r2:.4f}")
+
+# Phương trình hồi quy
+st.markdown(
+    f"### Phương trình hồi quy tuyến tính:"
+)
+st.latex(
+    rf"\hat{{y}} = {he_so_goc:.4f}x + {he_so_chan:.3f}"
+)
+
+st.write(
+    "Trong đó: x là thời gian thi đấu (phút), "
+    "y là quãng đường tích lũy dự đoán (km)."
+)
+
+# Tạo dữ liệu đường hồi quy
+X_line = np.linspace(0, 110, 100).reshape(-1, 1)
+y_line = model.predict(X_line)
+
+# Vẽ biểu đồ
+fig, ax = plt.subplots(figsize=(10, 5))
+
+ax.scatter(
+    X,
+    y,
+    label="Dữ liệu thực tế"
+)
+
+ax.plot(
+    X_line,
+    y_line,
+    label="Đường hồi quy tuyến tính"
+)
+
+ax.set_title("Hồi quy tuyến tính: Thời gian và quãng đường")
+ax.set_xlabel("Thời gian thi đấu (phút)")
+ax.set_ylabel("Quãng đường tích lũy (km)")
+ax.legend()
+ax.grid(True)
+
+st.pyplot(fig)
+
+# Bảng so sánh
+df_so_sanh = pd.DataFrame({
+    "Phút thi đấu": df_dien_bien["Phút thi đấu"],
+    "Quãng đường thực tế (km)": np.round(y, 2),
+    "Quãng đường dự đoán (km)": np.round(y_pred, 2)
+})
+
+st.subheader("Bảng so sánh thực tế và dự đoán")
+st.dataframe(df_so_sanh, width="stretch", hide_index=True)
+
+# Dự đoán bằng thanh kéo
+st.subheader("Dự đoán quãng đường theo thời gian")
+
+phut_nhap = st.slider(
+    "Chọn thời gian thi đấu (phút):",
+    min_value=5,
+    max_value=110,
+    value=60,
+    step=5
+)
+
+quang_duong_du_doan = float(
+    model.predict(np.array([[phut_nhap]]))[0]
+)
+
+st.metric(
+    f"Quãng đường dự đoán tại phút {phut_nhap}",
+    f"{max(0, quang_duong_du_doan):.2f} km"
+)
+
+st.info(
+    "Mô hình Linear Regression sử dụng dữ liệu thời gian và "
+    "quãng đường để tìm đường thẳng thể hiện xu hướng di chuyển "
+    "của vận động viên."
+)
+
+st.divider()
+
+# --- PHẦN 3: DỮ LIỆU ĐỊNH TÍNH ---
 st.header("3. Phân tích Định tính: Tâm lý khi đối mặt Match Point")
 
 col_left, col_right = st.columns([1, 2])
@@ -168,4 +285,9 @@ with col_right:
     st.success(f"**Ứng dụng thực tế:** {muc_chon['hanh_dong']}")
 
 st.divider()
-st.caption("Dự án phân tích dữ liệu thể thao • Xây dựng bằng Python, Pandas & Streamlit")
+
+st.caption(
+    "Dự án phân tích dữ liệu thể thao • "
+    "Xây dựng bằng Python, Pandas, NumPy, Matplotlib, "
+    "Scikit-learn & Streamlit"
+)
